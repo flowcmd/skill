@@ -1,0 +1,26 @@
+name: Parallel Fanout
+description: Run three checks concurrently, then summarise their combined output.
+
+steps:
+  - name: lint
+    run: |
+      echo "lint OK"
+    parallel: true
+
+  - name: test
+    run: |
+      echo "tests OK"
+    parallel: true
+
+  - name: typecheck
+    run: |
+      echo "types OK"
+    parallel: true
+
+  - name: summarise
+    description: All three parallel steps must finish before this runs
+    run: |
+      printf 'lint: %s\ntest: %s\ntype: %s\n' \
+        "{{ steps.lint.output }}" \
+        "{{ steps.test.output }}" \
+        "{{ steps.typecheck.output }}"

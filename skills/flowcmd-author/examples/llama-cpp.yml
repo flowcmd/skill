@@ -1,0 +1,23 @@
+name: llama.cpp Completion
+description: Send a prompt to a locally running llama.cpp server (default port 8080).
+
+steps:
+  - name: gather-context
+    description: Collect the text to reason over
+    run: cat README.md
+
+  - name: complete
+    description: Call the llama.cpp /completion endpoint
+    run: |
+      jq -n --arg p "Summarise this README in 5 bullets:\n\n{{ steps.gather-context.output }}" \
+        '{prompt: $p, n_predict: 256, temperature: 0.2}' \
+        | curl -s http://localhost:8080/completion \
+            -H "Content-Type: application/json" \
+            --data-binary @- \
+        | jq -r '.content'
+    retry:
+      attempts: 3
+      delay: 2s
+
+  - name: print
+    run: printf '%s\n' "{{ steps.complete.output }}"

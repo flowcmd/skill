@@ -1,0 +1,17 @@
+name: Ollama Summarise
+description: Summarise recent git activity with a local Ollama model.
+
+steps:
+  - name: gather-log
+    description: Last 20 commits, one per line
+    run: git log -20 --pretty=format:'%h %s'
+
+  - name: summarise
+    description: Ask a local Ollama model for a summary
+    run: |
+      ollama run llama3 "Summarise these git commits in 3 bullet points:
+      {{ steps.gather-log.output }}"
+
+  - name: show
+    run: |
+      printf '\n=== Summary ===\n%s\n' "{{ steps.summarise.output }}"

@@ -1,0 +1,80 @@
+name: lint
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  validate-examples:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Fetch the sibling cli/ project too if this repo is a monorepo subpath.
+          # When skill/ is a standalone repo, replace this with a clone of flowcmd/cli.
+          fetch-depth: 1
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.22'
+
+      - name: Install flowcmd
+        run: |
+          set -euo pipefail
+          if [ -d ../cli ]; then
+            # Monorepo layout: sibling cli/ directory.
+            (cd ../cli && go build -o "$GITHUB_WORKSPACE/flowcmd" .)
+          else
+            git clone --depth 1 https://github.com/flowcmd/cli /tmp/flowcmd-cli
+            (cd /tmp/flowcmd-cli && go build -o "$GITHUB_WORKSPACE/flowcmd" .)
+          fi
+          "$GITHUB_WORKSPACE/flowcmd" --version || true
+
+      - name: Validate every example YAML
+        run: |
+          set -euo pipefail
+          failed=0
+          while IFS= read -r -d '' f; do
+            echo "→ $f"
+            if ! "$GITHUB_WORKSPACE/flowcmd" validate "$f"; then
+              echo "FAIL: $f"
+              failed=$((failed+1))
+            fi
+          done < <(find skills -type f \( -name '*.yml' -o -name '*.yaml' \) -print0)
+          if [ "$failed" -ne 0 ]; then
+            echo "$failed example(s) failed validation"
+            exit 1
+          fi
+
+      - name: Check SKILL.md frontmatter
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib, re, sys, yaml
+          required = {"name", "description"}
+          bad = []
+          for p in pathlib.Path("skills").rglob("SKILL.md"):
+              text = p.read_text()
+              m = re.match(r"^---\n(.*?)\n---\n", text, re.S)
+              if not m:
+                  bad.append((p, "missing YAML frontmatter"))
+                  continue
+              try:
+                  fm = yaml.safe_load(m.group(1)) or {}
+              except yaml.YAMLError as e:
+                  bad.append((p, f"invalid YAML: {e}"))
+                  continue
+              missing = required - fm.keys()
+              if missing:
+                  bad.append((p, f"missing fields: {sorted(missing)}"))
+                  continue
+              if not re.match(r"^[a-z][a-z0-9-]*$", str(fm["name"])):
+                  bad.append((p, f"invalid name: {fm['name']!r}"))
+          if bad:
+              for p, msg in bad:
+                  print(f"FAIL {p}: {msg}")
+              sys.exit(1)
+          print("all SKILL.md files OK")
+          PY

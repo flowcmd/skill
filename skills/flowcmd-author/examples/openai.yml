@@ -1,0 +1,31 @@
+name: OpenAI Chat Completion
+description: Call OpenAI's /v1/chat/completions. Expects $OPENAI_API_KEY in the environment.
+
+steps:
+  - name: read-code
+    description: Code to review
+    run: cat ./src/main.go
+
+  - name: review
+    description: Ask OpenAI for a code review
+    run: |
+      jq -n --arg code "{{ steps.read-code.output }}" '{
+        model: "gpt-4o-mini",
+        messages: [
+          {role: "system", content: "You are a terse senior Go reviewer."},
+          {role: "user", content: ("Review this code:\n\n" + $code)}
+        ]
+      }' \
+        | curl -s https://api.openai.com/v1/chat/completions \
+            -H "Authorization: Bearer $OPENAI_API_KEY" \
+            -H "Content-Type: application/json" \
+            --data-binary @- \
+        | jq -r '.choices[0].message.content'
+    retry:
+      attempts: 3
+      delay: 4s
+
+  - name: print
+    run: |
+      printf '=== Review ===\n%s\n' "{{ steps.review.output }}"
+    when: "{{ steps.review.output != '' }}"

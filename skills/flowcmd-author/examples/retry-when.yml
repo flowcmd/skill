@@ -1,0 +1,21 @@
+name: Retry and When
+description: Retry a flaky network call; only run the follow-up if it succeeded.
+
+steps:
+  - name: fetch
+    description: A flaky call that flowcmd will retry up to 3 times
+    run: |
+      curl -fsS https://example.com/health
+    retry:
+      attempts: 3
+      delay: 2s
+
+  - name: notify-success
+    description: Only runs if fetch returned exit 0
+    run: echo "health check passed"
+    when: "{{ steps.fetch.exitcode == '0' }}"
+
+  - name: record
+    description: Always runs, even if notify-success was skipped
+    run: |
+      printf 'fetch exit=%s\n' "{{ steps.fetch.exitcode }}"

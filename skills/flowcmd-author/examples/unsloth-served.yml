@@ -1,0 +1,27 @@
+name: Unsloth / vLLM Served Model
+description: Call an OpenAI-compatible /v1/chat/completions endpoint served by Unsloth, vLLM, llama.cpp (OAI-compat mode), or similar.
+
+steps:
+  - name: prompt-source
+    description: Gather the user question
+    run: cat ./question.txt
+
+  - name: ask
+    description: OpenAI-compatible chat completion against a local or remote server
+    run: |
+      jq -n --arg q "{{ steps.prompt-source.output }}" '{
+        model: "unsloth/Meta-Llama-3.1-8B-Instruct",
+        messages: [{role: "user", content: $q}],
+        temperature: 0.2
+      }' \
+        | curl -s "${LLM_BASE_URL:-http://localhost:8000}/v1/chat/completions" \
+            -H "Authorization: Bearer ${LLM_API_KEY:-sk-local}" \
+            -H "Content-Type: application/json" \
+            --data-binary @- \
+        | jq -r '.choices[0].message.content'
+    retry:
+      attempts: 2
+      delay: 3s
+
+  - name: show
+    run: printf '%s\n' "{{ steps.ask.output }}"

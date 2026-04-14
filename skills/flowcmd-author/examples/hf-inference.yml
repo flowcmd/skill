@@ -1,0 +1,25 @@
+name: Hugging Face Inference
+description: Call the Hugging Face serverless inference API. Expects $HF_TOKEN in the environment.
+
+steps:
+  - name: read-input
+    description: Text to classify
+    run: cat ./input.txt
+
+  - name: classify
+    description: Ask a hosted model on Hugging Face
+    run: |
+      jq -n --arg t "{{ steps.read-input.output }}" '{inputs: $t}' \
+        | curl -s https://api-inference.huggingface.co/models/facebook/bart-large-mnli \
+            -H "Authorization: Bearer $HF_TOKEN" \
+            -H "Content-Type: application/json" \
+            --data-binary @- \
+        | jq -r '.'
+    retry:
+      attempts: 3
+      delay: 5s
+
+  - name: report
+    run: |
+      printf 'Model response:\n%s\n' "{{ steps.classify.output }}"
+    when: "{{ steps.classify.exitcode == '0' }}"
