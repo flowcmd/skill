@@ -8,16 +8,14 @@ Distributed through the open [skills.sh](https://skills.sh) ecosystem.
 
 ```bash
 # All three skills, to every agent installed on your machine
-npx skills add flowcmd/flowcmd
+npx skills add flowcmd/skill
 
 # Just the authoring skill, globally, for Claude Code
-npx skills add flowcmd/flowcmd --skill flowcmd-author -a claude-code -g
+npx skills add flowcmd/skill --skill flowcmd-author -a claude-code -g
 
 # List what's inside before installing
-npx skills add flowcmd/flowcmd --list
+npx skills add flowcmd/skill --list
 ```
-
-Replace `flowcmd/flowcmd` with the actual `<owner>/<repo>` once this directory is pushed as its own GitHub repo (or keep it as a subpath of the parent monorepo and pass the full URL).
 
 ## What's inside
 
